@@ -1,5 +1,5 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/isimedu/public_html/portail-inscription
+    - export DEPLOYPATH=/home/isimedu/public_html/resultat-bts
     - /bin/cp -R * $DEPLOYPATH
