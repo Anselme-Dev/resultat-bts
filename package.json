@@ -1,0 +1,16 @@
+{
+  "name": "publication-bts-blanc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Consultation des résultats du BTS blanc par matricule",
+  "main": "main.js",
+  "scripts": {
+    "start": "node main.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
