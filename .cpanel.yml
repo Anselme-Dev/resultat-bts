@@ -7,3 +7,5 @@ deployment:
     - /bin/mkdir -p $SITE $PRIVE
     - /bin/cp public/index.html public/logo.png public/api.php public/.htaccess $SITE/
     - /bin/cp -R resultats $PRIVE/
+    - /bin/chmod 755 $SITE $PRIVE $PRIVE/resultats
+    - /bin/chmod 644 $SITE/index.html $SITE/logo.png $SITE/api.php $SITE/.htaccess

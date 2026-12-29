@@ -2,7 +2,19 @@
 // Résultats du BTS blanc : lit les fichiers Excel (.xlsx) sans aucune dépendance.
 // POST {"matricule": "..."} : résultat de l'étudiant.  GET : diagnostic d'installation.
 
-ini_set('display_errors', '0');
+@ini_set('display_errors', '0');
+
+// En cas d'erreur PHP fatale, renvoie sa cause au lieu d'une page 500 vide.
+register_shutdown_function(function () {
+    $e = error_get_last();
+    if (!$e || !in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) return;
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    $message = strtok(str_replace(dirname(__DIR__), '', $e['message']), "\n");
+    echo json_encode(['erreur' => 'PHP ' . PHP_VERSION . ', ligne ' . $e['line'] . ' : ' . $message]);
+});
 
 const CREDITS_REQUIS = 60;
 // Matricules inconnus autorisés par adresse. Limite large : tous les étudiants
@@ -189,7 +201,7 @@ function chargerResultats()
         $etat['fichiers']++;
         try {
             lireFichier("$dossier/$f", $etat['resultats']);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $etat['illisibles']++;
             error_log("resultat-bts, $f : " . $e->getMessage());
         }
@@ -211,8 +223,7 @@ function lireEssais()
 
 foreach (['gzinflate', 'simplexml_load_string', 'json_encode'] as $f) {
     if (!function_exists($f)) {
-        http_response_code(503);
-        exit("Fonction PHP manquante : $f");
+        repondre(503, ['erreur' => "Fonction PHP manquante : $f"]);
     }
 }
 

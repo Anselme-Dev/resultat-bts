@@ -105,6 +105,11 @@
   // Une page 404 de l'hébergeur n'est pas une réponse de l'application.
   const estReponseApp = (rep) => (rep.headers.get('Content-Type') || '').includes('json');
 
+  // Sur l'ordinateur de développement, Live Server ou un double-clic n'exécutent pas le PHP.
+  const enLocal = ['', 'localhost', '127.0.0.1'].includes(location.hostname);
+  const aideLocale = 'Le serveur PHP ne répond pas ici. Double-cliquez sur lancer-en-local.bat, ' +
+    'gardez sa fenêtre ouverte et utilisez http://127.0.0.1:8099';
+
   formulaire.addEventListener('submit', async (e) => {
     e.preventDefault();
     bouton.disabled = champ.readOnly = true;
@@ -120,11 +125,14 @@
         afficher(['Matricule introuvable. Vérifiez votre saisie.']);
       } else if (rep.status === 429) {
         afficher(["Trop d'essais. Réessayez dans 15 minutes."]);
+      } else if (enLocal && rep.status === 405) {
+        afficher([aideLocale]);
       } else {
-        afficher(['Les résultats sont momentanément indisponibles (code ' + rep.status + ').']);
+        const detail = estReponseApp(rep) ? (await rep.json()).erreur : "réponse de l'hébergeur";
+        afficher([`Les résultats sont momentanément indisponibles (code ${rep.status} : ${detail}).`]);
       }
     } catch {
-      afficher(['Connexion impossible. Réessayez dans un instant.']);
+      afficher([enLocal ? aideLocale : 'Connexion impossible. Réessayez dans un instant.']);
     } finally {
       bouton.disabled = champ.readOnly = false;
     }
