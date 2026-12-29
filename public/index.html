@@ -101,6 +101,9 @@
 
   formulaire.addEventListener('input', () => zone.replaceChildren());
 
+  // Une page 404 de l'hébergeur n'est pas une réponse de l'application.
+  const estReponseApp = (rep) => (rep.headers.get('Content-Type') || '').includes('json');
+
   formulaire.addEventListener('submit', async (e) => {
     e.preventDefault();
     bouton.disabled = champ.readOnly = true;
@@ -112,7 +115,7 @@
       });
       if (rep.ok) {
         afficherResultat(await rep.json());
-      } else if (rep.status === 404 || rep.status === 400) {
+      } else if (rep.status === 400 || (rep.status === 404 && estReponseApp(rep))) {
         afficher(['Matricule introuvable. Vérifiez votre saisie.']);
       } else if (rep.status === 429) {
         afficher(["Trop d'essais. Réessayez dans 15 minutes."]);

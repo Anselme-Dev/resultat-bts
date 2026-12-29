@@ -188,7 +188,7 @@ async function chercherResultat(req, res) {
   if (!matricule) return envoyerJson(res, 400, { erreur: 'Matricule manquant' });
 
   await charger();
-  if (!resultats) return envoyerJson(res, 503, { erreur: 'Résultats indisponibles' });
+  if (!resultats?.size) return envoyerJson(res, 503, { erreur: 'Résultats indisponibles' });
 
   const cle = adresse(req);
   if (cle && nombreEchecs(cle) >= ESSAIS_PAR_ADRESSE) {
