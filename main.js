@@ -1,15 +1,29 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const ExcelJS = require('exceljs');
+
+// Si le module manque, l'app démarre quand même et /api/etat le signale.
+let ExcelJS = null;
+try {
+  ExcelJS = require('exceljs');
+} catch (e) {
+  console.error('Module exceljs absent, lancez "npm install" :', e.message.split('\n')[0]);
+}
 
 const PORT = process.env.PORT || 3000;
 const DOSSIER = process.env.DOSSIER_RESULTATS || path.join(__dirname, 'resultats');
 // Seuls ces fichiers sont servis ; le dossier des résultats n'est jamais accessible.
-const FICHIERS_PUBLICS = {
-  '/': ['text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'public', 'index.html'))],
-  '/logo.png': ['image/png', fs.readFileSync(path.join(__dirname, 'public', 'logo.png'))],
-};
+const FICHIERS_PUBLICS = new Map();
+for (const [adresse, fichier, type] of [
+  ['/', 'index.html', 'text/html; charset=utf-8'],
+  ['/logo.png', 'logo.png', 'image/png'],
+]) {
+  try {
+    FICHIERS_PUBLICS.set(adresse, [type, fs.readFileSync(path.join(__dirname, 'public', fichier))]);
+  } catch (e) {
+    console.error(`public/${fichier} illisible :`, e.message);
+  }
+}
 const CREDITS_REQUIS = 60;
 
 // Matricules inconnus autorisés par adresse et par période. La limite est large,
@@ -93,6 +107,7 @@ const cache = new Map(); // nom du fichier -> { version, lus, reessai }
 
 // Relit seulement les fichiers Excel ajoutés ou modifiés.
 async function actualiser() {
+  if (!ExcelJS) return;
   const fichiers = fs.readdirSync(DOSSIER)
     .filter((f) => /\.xlsx$/i.test(f) && !f.startsWith('~$'))
     .map((f) => {
@@ -135,9 +150,11 @@ async function actualiser() {
 }
 
 function charger() {
-  chargement ??= actualiser()
-    .catch((e) => console.error('Lecture des résultats impossible :', e.message))
-    .finally(() => { chargement = null; });
+  if (!chargement) {
+    chargement = actualiser()
+      .catch((e) => console.error('Lecture des résultats impossible :', e.message))
+      .finally(() => { chargement = null; });
+  }
   return chargement;
 }
 
@@ -202,6 +219,22 @@ async function chercherResultat(req, res) {
   envoyerJson(res, 200, resultat);
 }
 
+// Diagnostic d'installation, sans aucune donnée d'étudiant.
+async function envoyerEtat(res) {
+  await charger();
+  let fichiersExcel = 0;
+  try {
+    fichiersExcel = fs.readdirSync(DOSSIER).filter((f) => /\.xlsx$/i.test(f)).length;
+  } catch { /* dossier absent : 0 */ }
+  envoyerJson(res, 200, {
+    node: process.version,
+    exceljs: Boolean(ExcelJS),
+    pagesPubliques: FICHIERS_PUBLICS.size,
+    fichiersExcel,
+    etudiants: resultats ? resultats.size : 0,
+  });
+}
+
 const serveur = http.createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -215,14 +248,20 @@ const serveur = http.createServer((req, res) => {
     res.writeHead(302, { Location: chemin + '/' });
     return res.end();
   }
-  chemin = chemin.replace(/^\/[\w-]+(?=\/(logo\.png|api\/resultat)?$)/, '');
+  chemin = chemin.replace(/^\/[\w-]+(?=\/(logo\.png|api\/resultat|api\/etat)?$)/, '');
   if (chemin === '/api/resultat' && req.method === 'POST') {
     return chercherResultat(req, res).catch((e) => {
       console.error(e);
       if (!res.headersSent) envoyerJson(res, 500, { erreur: 'Erreur interne' });
     });
   }
-  const fichier = Object.hasOwn(FICHIERS_PUBLICS, chemin) && FICHIERS_PUBLICS[chemin];
+  if (chemin === '/api/etat' && req.method === 'GET') {
+    return envoyerEtat(res).catch((e) => {
+      console.error(e);
+      if (!res.headersSent) envoyerJson(res, 500, { erreur: 'Erreur interne' });
+    });
+  }
+  const fichier = FICHIERS_PUBLICS.get(chemin);
   if (fichier && (req.method === 'GET' || req.method === 'HEAD')) {
     res.writeHead(200, { 'Content-Type': fichier[0] });
     return res.end(req.method === 'HEAD' ? undefined : fichier[1]);
