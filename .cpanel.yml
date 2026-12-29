@@ -1,5 +1,9 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/isimedu/public_html/resultat-bts
-    - /bin/cp -R * $DEPLOYPATH
+    # Hors de public_html : les fichiers Excel ne doivent pas être téléchargeables.
+    - export DEPLOYPATH=/home/isimedu/resultat-bts
+    - /bin/mkdir -p $DEPLOYPATH/tmp
+    - /bin/cp main.js package.json package-lock.json $DEPLOYPATH/
+    - /bin/cp -R public resultats $DEPLOYPATH/
+    - /bin/touch $DEPLOYPATH/tmp/restart.txt

@@ -154,9 +154,14 @@ setInterval(() => {
   for (const [cle, e] of echecs) if (e.fin <= Date.now()) echecs.delete(cle);
 }, 60000).unref();
 
-// Sur Render, l'adresse du visiteur est transmise par le proxy.
-const adresse = (req) =>
-  (process.env.RENDER && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
+// Derrière un proxy (Render, cPanel), l'adresse du visiteur est dans un en-tête.
+// Renvoie null si elle est inconnue, pour ne pas bloquer tout le monde ensemble.
+function adresse(req) {
+  const directe = req.socket.remoteAddress;
+  const locale = !directe || /^(::1|(::ffff:)?127\.)/.test(directe);
+  if (!process.env.RENDER && !locale) return directe;
+  return req.headers['x-forwarded-for']?.split(',')[0].trim() || req.headers['x-real-ip'] || null;
+}
 
 async function lireCorps(req) {
   let corps = '';
@@ -186,12 +191,12 @@ async function chercherResultat(req, res) {
   if (!resultats) return envoyerJson(res, 503, { erreur: 'Résultats indisponibles' });
 
   const cle = adresse(req);
-  if (nombreEchecs(cle) >= ESSAIS_PAR_ADRESSE) {
+  if (cle && nombreEchecs(cle) >= ESSAIS_PAR_ADRESSE) {
     return envoyerJson(res, 429, { erreur: "Trop d'essais" });
   }
   const resultat = resultats.get(matricule);
   if (!resultat) {
-    noterEchec(cle);
+    if (cle) noterEchec(cle);
     return envoyerJson(res, 404, { erreur: 'Matricule introuvable' });
   }
   envoyerJson(res, 200, resultat);
@@ -204,7 +209,13 @@ const serveur = http.createServer((req, res) => {
   res.setHeader('Content-Security-Policy',
     "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'");
 
-  const chemin = req.url.split('?')[0];
+  // L'app peut être installée à la racine ou dans un sous-dossier (/resultat-bts/).
+  let chemin = req.url.split('?')[0];
+  if (/^\/[\w-]+$/.test(chemin) && req.method === 'GET') {
+    res.writeHead(302, { Location: chemin + '/' });
+    return res.end();
+  }
+  chemin = chemin.replace(/^\/[\w-]+(?=\/(logo\.png|api\/resultat)?$)/, '');
   if (chemin === '/api/resultat' && req.method === 'POST') {
     return chercherResultat(req, res).catch((e) => {
       console.error(e);

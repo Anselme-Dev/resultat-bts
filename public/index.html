@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="/logo.png">
+<link rel="icon" href="logo.png">
 <title>Résultats du BTS blanc et du Pre-Mock HND</title>
 <style>
   * { box-sizing: border-box; }
@@ -47,7 +47,7 @@
 <body>
 <header>
   <div class="entete">
-    <img src="/logo.png" alt="Logo ISIM" width="122" height="103">
+    <img src="logo.png" alt="Logo ISIM" width="122" height="103">
     <p>Institut Supérieur de l'Innovation et des Métiers</p>
   </div>
 </header>
@@ -105,7 +105,7 @@
     e.preventDefault();
     bouton.disabled = champ.readOnly = true;
     try {
-      const rep = await fetch('/api/resultat', {
+      const rep = await fetch('api/resultat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ matricule: champ.value }),
@@ -117,7 +117,7 @@
       } else if (rep.status === 429) {
         afficher(["Trop d'essais. Réessayez dans 15 minutes."]);
       } else {
-        afficher(['Les résultats sont momentanément indisponibles.']);
+        afficher(['Les résultats sont momentanément indisponibles (code ' + rep.status + ').']);
       }
     } catch {
       afficher(['Connexion impossible. Réessayez dans un instant.']);
