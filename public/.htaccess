@@ -1,0 +1,2 @@
+# Remplace l'ancienne configuration Node.js : la page et api.php suffisent.
+DirectoryIndex index.html
